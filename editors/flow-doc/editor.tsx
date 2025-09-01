@@ -8,7 +8,13 @@ import {
   actions,
 } from "../../document-models/flow-doc/index.js";
 import Fraction from "fraction.js";
-import { Textarea, TextInput } from "@powerhousedao/document-engineering/ui";
+import {
+  DropdownContent,
+  DropdownItem,
+  DropdownTrigger,
+  Textarea,
+  TextInput,
+} from "@powerhousedao/document-engineering/ui";
 import { FlowDocFlowDocAction } from "document-models/flow-doc/gen/actions.js";
 import {
   CursorList,
@@ -18,6 +24,7 @@ import {
   shiftForward,
   type Cell,
 } from "./cursorlist.js";
+import { Dropdown, Icon } from "@powerhousedao/document-engineering/ui";
 
 export type IProps = EditorProps<FlowDocDocument>;
 
@@ -60,7 +67,6 @@ function Paragraph({
           e.currentTarget.selectionStart === e.currentTarget.value.length &&
           e.currentTarget.selectionEnd === e.currentTarget.value.length
         ) {
-          // Only shift cursor if caret is at the end
           editingContext.setCursorPosition(
             shiftForward(editingContext.editorState).cursor.position
           );
@@ -71,16 +77,23 @@ function Paragraph({
           e.currentTarget.selectionStart === 0 &&
           e.currentTarget.selectionEnd === 0
         ) {
-          // Only shift cursor if caret is at the start
           editingContext.setCursorPosition(
             shiftBack(editingContext.editorState).cursor.position
+          );
+          e.preventDefault();
+        }
+        if (e.key === "Backspace" && e.currentTarget.value === "") {
+          editingContext.dispatch(
+            actions.deleteContentBlock({
+              id,
+            })
           );
           e.preventDefault();
         }
       }}
     />
   ) : (
-    <p className="my-2">{content.text}</p>
+    <p className="my-2">{content.text || ""}</p>
   );
 }
 
@@ -130,7 +143,7 @@ function Cursor({ dispatch, editorState, setCursorPosition }: EditingContext) {
         }
       }}
     >
-      |
+      (press Enter to add paragraph)
     </span>
   );
 }
@@ -142,6 +155,43 @@ type EditingContext = {
   dispatch: EditorDispatch<FlowDocFlowDocAction>;
   setCursorPosition: React.Dispatch<React.SetStateAction<Position>>;
 };
+
+function ContentTypeSelector({
+  onSelect,
+}: {
+  onSelect?: (type: "PARAGRAPH" | "HEADING") => void;
+}) {
+  return (
+    <div className="w-4 mr-3">
+      <Dropdown>
+        <DropdownTrigger>
+          <button
+            className="w-full h-8 flex items-center justify-center border rounded bg-white hover:bg-gray-100"
+            type="button"
+            tabIndex={0}
+            aria-haspopup="listbox"
+          >
+            <Icon name="ChevronDown" size={16} />
+          </button>
+        </DropdownTrigger>
+        <DropdownContent className="w-32">
+          <DropdownItem
+            onClick={() => onSelect?.("PARAGRAPH")}
+            className="px-4 py-2"
+          >
+            Paragraph
+          </DropdownItem>
+          <DropdownItem
+            onClick={() => onSelect?.("HEADING")}
+            className="px-4 py-2"
+          >
+            Heading
+          </DropdownItem>
+        </DropdownContent>
+      </Dropdown>
+    </div>
+  );
+}
 
 export default function Editor(props: IProps) {
   const { document, dispatch } = props;
@@ -166,18 +216,50 @@ export default function Editor(props: IProps) {
   return (
     <div className="p-4 font-sans max-w-lg mx-auto align-left">
       {editorState.before.map(({ position, value }) => (
-        <ContentBlock key={value.id} {...value} />
+        <div key={value.id} className="flex items-start mb-2">
+          <ContentTypeSelector
+            onSelect={(type) => {
+              dispatch(
+                actions.updateContentBlock({
+                  id: value.id,
+                  newContent: { tag: type, text: value.content.text },
+                })
+              );
+            }}
+          />
+          <div className="flex-1 ml-2">
+            <ContentBlock {...value} />
+          </div>
+        </div>
       ))}
       {editorState.cursor.value.atItem ? (
-        <ContentBlock
-          {...editorState.cursor.value.item}
-          editingContext={{ dispatch, setCursorPosition, editorState }}
-        />
+        <div className="flex items-start mb-2">
+          <div className="flex-1 ml-2">
+            <ContentBlock
+              {...editorState.cursor.value.item}
+              editingContext={{ dispatch, setCursorPosition, editorState }}
+            />
+          </div>
+        </div>
       ) : (
         <Cursor {...{ dispatch, setCursorPosition, editorState }} />
       )}
       {editorState.after.map(({ position, value }) => (
-        <ContentBlock key={value.id} {...value} />
+        <div key={value.id} className="flex items-start mb-2">
+          <ContentTypeSelector
+            onSelect={(type) => {
+              dispatch(
+                actions.updateContentBlock({
+                  id: value.id,
+                  newContent: { tag: type, text: value.content.text },
+                })
+              );
+            }}
+          />
+          <div className="flex-1 ml-2">
+            <ContentBlock {...value} />
+          </div>
+        </div>
       ))}
     </div>
   );
